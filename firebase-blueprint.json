@@ -1,0 +1,49 @@
+{
+  "entities": {
+    "access_code": {
+      "title": "Access Code",
+      "description": "Codes that grant users access to use the system AI key",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "The actual access code" },
+        "active": { "type": "boolean", "description": "Whether the code is still valid" },
+        "owner": { "type": "string", "description": "Identifier of who this code was given to" },
+        "uses": { "type": "number", "description": "Number of times this code has been used" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the code was created" }
+      },
+      "required": ["code", "active", "createdAt", "uses"]
+    },
+    "admin": {
+      "title": "Admin",
+      "description": "Admin user configuration",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" }
+      },
+      "required": []
+    },
+    "test_connection": {
+      "title": "Test Connection",
+      "description": "Used to verify client is online",
+      "type": "object",
+      "properties": {
+        "dummy": { "type": "string" }
+      },
+      "required": []
+    }
+  },
+  "firestore": {
+    "access_codes/{codeId}": {
+      "schema": "access_code",
+      "description": "Collection of access codes"
+    },
+    "admins/{userId}": {
+      "schema": "admin",
+      "description": "Collection defining admin users"
+    },
+    "test/connection": {
+      "schema": "test_connection",
+      "description": "Document for testing firestore connection"
+    }
+  }
+}

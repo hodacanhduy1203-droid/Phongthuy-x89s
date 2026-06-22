@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definition
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'hodacanhduy1203@gmail.com'
+      );
+    }
+
+    // Validation Blueprint: access_code
+    function isValidAccessCode(data, isCreate) {
+      let hasRequiredKeys = isCreate 
+        ? data.keys().hasAll(['code', 'active', 'owner', 'uses', 'createdAt']) && data.keys().size() == 5
+        : true; // Update logic managed by affectedKeys()
+      
+      let isCorrectTypes = 
+        (isCreate ? data.code is string && data.code.size() <= 128 : (!('code' in data) || (data.code is string && data.code.size() <= 128))) &&
+        (isCreate ? data.active is bool : (!('active' in data) || data.active is bool)) &&
+        (isCreate ? data.owner is string && data.owner.size() <= 128 : (!('owner' in data) || (data.owner is string && data.owner.size() <= 128))) &&
+        (isCreate ? data.uses is number : (!('uses' in data) || data.uses is number));
+
+      let validCreatedAt = isCreate ? data.createdAt == request.time : (!('createdAt' in data) || incoming().createdAt == existing().createdAt);
+
+      return hasRequiredKeys && isCorrectTypes && validCreatedAt;
+    }
+
+    // Admin collection
+    match /admins/{userId} {
+      // Only root email admin can manage admins, or existing admins
+      allow read, write: if isAdmin();
+    }
+
+    // Access codes Collection
+    match /access_codes/{codeId} {
+      allow read: if isAdmin();
+      
+      allow create: if
+        isAdmin() &&
+        isValidId(codeId) &&
+        isValidAccessCode(incoming(), true) &&
+        incoming().code == codeId;
+
+      allow update: if
+        isAdmin() &&
+        isValidAccessCode(incoming(), false) &&
+        (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'uses', 'owner'])
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // Connection testing
+    match /test/connection {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
